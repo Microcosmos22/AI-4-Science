@@ -43,6 +43,75 @@ def solve_equation(state, equation, variable):
         "description": f"Solution of {equation}"
     }
 
+def expand_expression(state, equation):
+    expr = state["equations"][equation]["expression"]
+
+    return {
+        "expression": expand(expr),
+        "type": state["equations"][equation]["type"],
+        "variable": state["equations"][equation].get("variable"),
+        "parents": [equation],
+        "generated_by": "expand",
+        "description": f"Expanded {equation}"
+    }
+
+def add_equations(state, equation1, equation2):
+    e1 = state["equations"][equation1]["expression"]
+    e2 = state["equations"][equation2]["expression"]
+
+    e1 = e1.lhs - e1.rhs if isinstance(e1, Eq) else e1
+    e2 = e2.lhs - e2.rhs if isinstance(e2, Eq) else e2
+
+    return {
+        "expression": simplify(e1 + e2),
+        "type": "expression",
+        "parents": [equation1, equation2],
+        "generated_by": "add_equations",
+        "description": f"Added {equation1} and {equation2}"
+    }
+
+def collect_expression(state, equation, variable):
+    expr = state["equations"][equation]["expression"]
+
+    return {
+        "expression": collect(expr, Symbol(variable)),
+        "type": state["equations"][equation]["type"],
+        "variable": variable,
+        "parents": [equation],
+        "generated_by": "collect",
+        "description": f"Collected {equation} with respect to {variable}"
+    }
+
+def factor_expression(state, equation):
+    expr = state["equations"][equation]["expression"]
+
+    return {
+        "expression": factor(expr),
+        "type": state["equations"][equation]["type"],
+        "variable": state["equations"][equation].get("variable"),
+        "parents": [equation],
+        "generated_by": "factor",
+        "description": f"Factored {equation}"
+    }
+
+def rearrange(state, equation, variable):
+    expr = state["equations"][equation]["expression"]
+    variable = Symbol(variable)
+
+    solutions = solve(expr, variable)
+
+    if len(solutions) != 1:
+        raise ValueError(f"Cannot uniquely rearrange for {variable}")
+
+    return {
+        "expression": Eq(variable, solutions[0]),
+        "type": "solution",
+        "variable": str(variable),
+        "parents": [equation],
+        "generated_by": "rearrange",
+        "description": f"Rearranged {equation} for {variable}"
+    }
+
 def simplify_expression(state, equation):
 
     expr = state["equations"][equation]["expression"]
@@ -114,5 +183,10 @@ OPERATIONS = {
     "substitute": {
         "inputs": 2,
         "executor": substitute
-    }
+    },
+    "rearrange": {"inputs": 1, "executor": rearrange},
+    "expand": {"inputs": 1, "executor": expand_expression},
+    "factor": {"inputs": 1, "executor": factor_expression},
+    "collect": {"inputs": 1, "executor": collect_expression},
+    "add_equations": {"inputs": 2, "executor": add_equations}
 }
