@@ -2,7 +2,8 @@ from sympy import *
 from llama_cpp import Llama, LlamaGrammar
 import json
 from stock_operations import *
-from goal_specification import * 
+from goal_specification import *
+from sympylib import *
 
 TOOLS = ["differentiate","integrate","expand","factor","simplify","substitute","solve","finish"]
 
@@ -44,6 +45,26 @@ state = {
             "type": "function",
             "variable": "x",
             "description": "quadratic polynomial"
+        }
+    }
+}
+
+state = {
+    "goal": """Given the Hamiltonian: H = -hbar^2/(2m) * d^2 Phi/dx^2 + 1/2*m*omega^2*x^2*Phi = E*Phi
+    and the Gaussian Ansatz: Phi(x) = C*e^(-alpha*x^2/2), find the ground state energy and wavefunction
+    of the quantum harmonic oscillator.""",
+    "equations": {
+        "eq1": {
+            "expression": sp.Eq(-hbar**2/(2*m)*sp.diff(Phi(x), x, 2) + m*omega**2*x**2/2*Phi(x), E*Phi(x)),
+            "type": "differential_equation",
+            "variable": "x",
+            "description": "Hamiltonian eigenvalue equation"
+        },
+        "eq2": {
+            "expression": sp.Eq(Phi(x), C*sp.exp(-alpha*x**2/2)),
+            "type": "ansatz",
+            "variable": "x",
+            "description": "Gaussian Ansatz with constant prefactor"
         }
     }
 }
@@ -174,25 +195,9 @@ def create_action_grammar(state):
 
     return LlamaGrammar.from_string(grammar)
 
+def check_success(state, goal_specification):
 
-"""
-#########################################
-"""
-
-llm = Llama(model_path=r"C:\Users\PC\Documents\Github-RAG\qwen2.5-coder-7b-instruct-q4_k_m-00001-of-00002.gguf",n_ctx=2048,n_threads=8, verbose=False)
-existing_eqs = []
-
-from goal_compiler import compile_goal
-
-goal_specification = compile_goal(f"{state['goal']}\n\n", llm)
-
-print("GoalSpecification:")
-print(goal_specification)
-
-while True:
-    print(f"\nState: {state}")
     solved = False
-
     """ Return nodes with the expected solution type (number or function etc.) """
     candidates = CandidateExtractor.extract(state,goal_specification.object_type)
 
@@ -201,31 +206,47 @@ while True:
         total_score = 0
 
         for condition in goal_specification.conditions:
-            success, score = condition.evaluate(candidate,state)
+            success = condition.evaluate(candidate,state)
 
-            all_success &= success
-            total_score += score
+            all_success = success and all_success
 
         if all_success:
             print("SOLUTION")
             print(candidate)
             solved = True
             break
-    if solved:
-        break
+    return solved
 
+
+
+"""
+#########################################
+"""
+
+llm = Llama(model_path=r"C:\Users\user\Documents\AI-4-Science\symbolic-ops\qwen2.5-coder-7b-instruct-q4_k_m.gguf",n_ctx=2048,n_threads=8, verbose=False)
+existing_eqs = []
+
+from goal_compiler import compile_goal
+
+goal_specification = compile_goal(f"{state['goal']}\n\n", llm)
+
+print("")
+
+while True:
+    solved = False
+
+    solved = check_success(state, goal_specification)
+
+    if solved:
+
+        print(f"\nState: {state}")
+        break
 
 
     prompt = create_prompt(state)
     grammar = create_action_grammar(state)
-    print(prompt)
 
-    response = llm(
-        prompt,
-        max_tokens=64,
-        temperature=0,
-        grammar=grammar
-    )
+    response = llm(prompt,max_tokens=64,temperature=0,grammar=grammar)
 
     print(response["choices"][0]["text"])
     if len(response["choices"][0]["text"].split()) == 3:
@@ -238,10 +259,7 @@ while True:
         executor = OPERATIONS[tool]["executor"]
 
         if tool in ["differentiate", "solve"]:
-            new_node = executor(
-                state,
-                equation,
-                variable
+            new_node = executor(state,equation,variable
             )
 
         elif tool == "simplify":

@@ -20,51 +20,30 @@ CONDITION_CLASSES = {
 
 GOALFINDER_PROMPT = """
 You are a mathematical goal compiler.
-
 Translate the problem statement into the goal specification language.
-
 Output ONLY the goal specification.
-
 The object_type describes the final answer that should be returned.
 
 Rules:
-
 - If the answer is a value, root, point, parameter, or coordinate, use:
 number
-
 - If the answer is an explicit mathematical expression depending on variables, use:
 function
-
 - If the answer is a relation or equation itself, use:
 equation
 
 Examples:
 
-Problem:
-Find the stationary points of f(x)
-
-The answer is the x-values where the derivative is zero.
-
-Output:
-number;DerivativeEqualsZero(original_function);None
-
-
-Problem:
-Find the trajectory from measured points
-
-The answer is a function x(t), y(t).
-
-Output:
-function;FitsMeasurements(observations);None
-
-
-Problem:
-Write the equation that defines the stationary points
-
-The answer is the equation f'(x)=0.
-
-Output:
-equation;DerivativeEqualsZero(original_function);None
+    Problem:
+        Find the stationary points of f(x)
+        The answer is the x-values where the derivative is zero.
+    Output:
+        number;DerivativeEqualsZero(original_function);None
+    Problem:
+        Write the equation that defines the stationary points
+        The answer is the equation f'(x)=0.
+    Output:
+        equation;DerivativeEqualsZero(original_function);None
 """
 
 
