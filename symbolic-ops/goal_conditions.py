@@ -58,6 +58,60 @@ class FitsMeasurements(GoalCondition):
 
         return success, score
 
+class EquationSatisfied(GoalCondition):
+
+    def __init__(self, equation, tolerance=1e-10):
+        self.equation = equation
+        self.tolerance = tolerance
+
+    def evaluate(self, candidate, state):
+        expr = candidate["node"]["expression"]
+        reference = state["equations"][self.equation]["expression"]
+
+        residual = expr.lhs - expr.rhs if isinstance(expr, Eq) else expr
+        residual = simplify(residual.subs(reference.lhs, reference.rhs)) if isinstance(reference, Eq) else simplify(residual)
+
+        success = residual == 0
+        return success, 0 if success else float("inf")
+
+class VariableEliminated(GoalCondition):
+
+    def __init__(self, variable):
+        self.variable = Symbol(variable)
+
+    def evaluate(self, candidate, state):
+        expr = candidate["node"]["expression"]
+        success = self.variable not in expr.free_symbols
+
+        return success, 0 if success else 1
+
+class EquivalentExpressions(GoalCondition):
+
+    def __init__(self, reference):
+        self.reference = sympify(reference)
+
+    def evaluate(self, candidate, state):
+        expr = candidate["node"]["expression"]
+
+        if isinstance(expr, Eq):
+            expr = expr.lhs - expr.rhs
+
+        difference = simplify(expr - self.reference)
+        success = difference == 0
+
+        return success, 0 if success else 1
+
+class AllConditions(GoalCondition):
+
+    def __init__(self, conditions):
+        self.conditions = conditions
+
+    def evaluate(self, candidate, state):
+        results = [c.evaluate(candidate, state) for c in self.conditions]
+        success = all(result[0] for result in results)
+        score = sum(result[1] for result in results)
+
+        return success, score
 
 class DerivativeEqualsZero(GoalCondition):
 
