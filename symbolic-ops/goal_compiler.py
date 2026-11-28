@@ -10,7 +10,7 @@ from goal_conditions import (
     EquationSatisfied,
     VariableEliminated,
     EquivalentExpressions,
-    SatisfiesEigenvalueEquation,
+    SatisfiesDifferentialEquation,
     AllConditions,
 )
 from llama_cpp import Llama, LlamaGrammar
@@ -25,7 +25,7 @@ CONDITION_CLASSES = {
     "EquationSatisfied": EquationSatisfied,
     "VariableEliminated": VariableEliminated,
     "EquivalentExpressions": EquivalentExpressions,
-    "SatisfiesEigenvalueEquation": SatisfiesEigenvalueEquation,
+    "SatisfiesDifferentialEquation": SatisfiesDifferentialEquation,
     "AllConditions": AllConditions,
 }
 
@@ -60,19 +60,6 @@ Available goal conditions:
 - SatisfiesEigenvalueEquation(hamiltonian, ansatz)
 - AllConditions(conditions)
 
-Examples:
-
-Problem:
-    Find the stationary points of f(x).
-
-Output:
-    number;DerivativeEqualsZero(original_function);None
-
-Problem:
-    Given H*psi = E*psi, find the eigenvalues and eigenfunctions.
-
-Output:
-    eigenstate;SatisfiesEigenvalueEquation(hamiltonian,ansatz);None
 
 """
 grammar = LlamaGrammar.from_string(r'''
@@ -93,7 +80,7 @@ secondderivative ::= "SecondDerivativePositive(original_function)"
 equationcondition ::= "EquationSatisfied(eq1)"
 variablecondition ::= "VariableEliminated(x)"
 equivalentcondition ::= "EquivalentExpressions(original_function)"
-eigenvaluecondition ::= "SatisfiesEigenvalueEquation(eq1,eq2)"
+eigenvaluecondition ::= "SatisfiesDifferentialEquation(eq1,eq2)"
 
 constraints ::= none | groundstate
 none ::= "None"
@@ -126,8 +113,8 @@ def parse_goal(text):
     elif name == "SecondDerivativePositive":
         conditions.append(SecondDerivativePositive(args[0]))
 
-    elif name == "SatisfiesEigenvalueEquation":
-        conditions.append(SatisfiesEigenvalueEquation(
+    elif name == "SatisfiesDifferentialEquation":
+        conditions.append(SatisfiesDifferentialEquation(
             hamiltonian=args[0], ansatz=args[1],
             variable="x", parameters=["alpha", "E"]
         ))

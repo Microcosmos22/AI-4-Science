@@ -102,7 +102,7 @@ class EquivalentExpressions(GoalCondition):
         return success, 0 if success else 1
 
 
-class SatisfiesEigenvalueEquation(GoalCondition):
+class SatisfiesDifferentialEquation(GoalCondition):
     """
     Checks whether a candidate parameter solution satisfies:
 

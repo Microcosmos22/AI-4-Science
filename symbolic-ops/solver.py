@@ -58,13 +58,17 @@ state = {
             "expression": sp.Eq(-hbar**2/(2*m)*sp.diff(Phi(x), x, 2) + m*omega**2*x**2/2*Phi(x), E*Phi(x)),
             "type": "differential_equation",
             "variable": "x",
-            "description": "Hamiltonian eigenvalue equation"
+            "description": "Hamiltonian eigenvalue equation",
+            "known": {"x":x},
+            "unknown": [E]
         },
         "eq2": {
             "expression": sp.Eq(Phi(x), C*sp.exp(-alpha*x**2/2)),
             "type": "ansatz",
             "variable": "x",
-            "description": "Gaussian Ansatz with constant prefactor"
+            "description": "Gaussian Ansatz with constant prefactor",
+            "known": {"x":x},
+            "unknown": [alpha, C]
         }
     }
 }
@@ -127,7 +131,7 @@ expand ::= "expand" " " equation
 factor ::= "factor" " " equation
 collect ::= "collect" " " equation " " variable
 
-equation ::= "eq1" | "eq2" | "eq3"
+equation ::= "eq1" | "eq2" | "eq3" | "eq4" | "eq5" | "eq6"
 substitution ::= "sub1" | "sub2" | "sub3"
 variable ::= "x" | "y" | "z"
 ''')
@@ -210,6 +214,7 @@ def check_success(state, goal_specification):
     for candidate in candidates:
         all_success = True
         total_score = 0
+        
 
         for condition in goal_specification.conditions:
             success = condition.evaluate(candidate, state)
