@@ -75,49 +75,29 @@ Output:
     eigenstate;SatisfiesEigenvalueEquation(hamiltonian,ansatz);None
 
 """
-
-
-
-grammar = LlamaGrammar.from_string(r"""
-root ::= goal
-
-goal ::= type ";" condition ";" constraints
-
-type ::= "number" | "function" | "matrix" | "equation" | "eigenstate"
-
-condition ::= derivative_condition | second_derivative_condition | equation_condition | variable_condition | equivalent_condition | measurements_condition | eigenvalue_condition
-
-derivative_condition ::= "DerivativeEqualsZero(" target ")"
-second_derivative_condition ::= "SecondDerivativePositive(" target ")"
-equation_condition ::= "EquationSatisfied(" equation ")"
-variable_condition ::= "VariableEliminated(" variable ")"
-equivalent_condition ::= "EquivalentExpressions(" target ")"
-measurements_condition ::= "FitsMeasurements(" dataset ")"
-eigenvalue_condition ::= "SatisfiesEigenvalueEquation(" equation "," equation ")"
-
-target ::= "original_function"
-equation ::= "eq1" | "eq2" | "eq3"
-variable ::= "x" | "y" | "z"
-dataset ::= "observations"
-
-constraints ::= "None" | "GroundState"
-""")
-
-
-grammar = LlamaGrammar.from_string(r"""
-root ::= goal
-goal ::= type ";" condition ";" constraints
-
-type ::= "number" | "function" | "equation" | "eigenstate"
-
-condition ::= "DerivativeEqualsZero(original_function)"
-            | "SatisfiesEigenvalueEquation(eq1,eq2)"
-
-constraints ::= "None" | "GroundState"
-""")
-
 grammar = LlamaGrammar.from_string(r'''
-root ::= "number" | "equation" | "eigenstate"
+root ::= goal
+
+goal ::= type ";" condition ";" constraints
+
+type ::= number | function | equation | eigenstate
+number ::= "number"
+function ::= "function"
+equation ::= "equation"
+eigenstate ::= "eigenstate"
+
+condition ::= derivative | secondderivative | equationcondition | variablecondition | equivalentcondition | eigenvaluecondition
+
+derivative ::= "DerivativeEqualsZero(original_function)"
+secondderivative ::= "SecondDerivativePositive(original_function)"
+equationcondition ::= "EquationSatisfied(eq1)"
+variablecondition ::= "VariableEliminated(x)"
+equivalentcondition ::= "EquivalentExpressions(original_function)"
+eigenvaluecondition ::= "SatisfiesEigenvalueEquation(eq1,eq2)"
+
+constraints ::= none | groundstate
+none ::= "None"
+groundstate ::= "GroundState"
 ''')
 
 
@@ -189,9 +169,14 @@ def compile_goal(problem_statement, llm):
 
     print("Prompt length:", len(GOALFINDER_PROMPT + prompt))
     print("Grammar:", grammar)
-    print("LLM context:", llm.n_ctx())
-    print("Starting constrained generation...")
+    print("Starting Problem Goal Inference...")
 
+    full_prompt = GOALFINDER_PROMPT + prompt
+    prompt_tokens = len(llm.tokenize(full_prompt.encode("utf-8"), add_bos=True))
+
+    print(f"Prompt tokens: {prompt_tokens}/{llm.n_ctx()}")
+
+    llm.reset()
     response = llm.create_completion(
         prompt=GOALFINDER_PROMPT + prompt,
         grammar=grammar,
