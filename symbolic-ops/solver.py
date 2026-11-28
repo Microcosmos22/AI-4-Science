@@ -116,15 +116,21 @@ def is_duplicate_expression(state, expression):
     return False
 
 grammar = LlamaGrammar.from_string(r'''
-root ::= tool " " equation " " variable
+root ::= differentiate | simplify | solve | substitute | rearrange | expand | factor | collect
 
-tool ::= "differentiate"| "simplify"| "solve"
+differentiate ::= "differentiate" " " equation " " variable
+simplify ::= "simplify" " " equation
+solve ::= "solve" " " equation " " variable
+substitute ::= "substitute" " " equation " " substitution
+rearrange ::= "rearrange" " " equation " " variable
+expand ::= "expand" " " equation
+factor ::= "factor" " " equation
+collect ::= "collect" " " equation " " variable
 
-equation ::= "eq1"| "eq2"| "eq3"
-
-variable ::= "x"| "y"| "z"
+equation ::= "eq1" | "eq2" | "eq3"
+substitution ::= "sub1" | "sub2" | "sub3"
+variable ::= "x" | "y" | "z"
 ''')
-
 
 def create_action_grammar(state):
 
@@ -206,9 +212,8 @@ def check_success(state, goal_specification):
         total_score = 0
 
         for condition in goal_specification.conditions:
-            success = condition.evaluate(candidate,state)
-
-            all_success = success and all_success
+            success = condition.evaluate(candidate, state)
+            all_success = all_success and success
 
         if all_success:
             print("SOLUTION")
@@ -217,57 +222,61 @@ def check_success(state, goal_specification):
             break
     return solved
 
-
-
-"""
-#########################################
-"""
-
 llm = Llama(model_path=r"C:\Users\user\Documents\AI-4-Science\symbolic-ops\qwen2.5-coder-7b-instruct-q4_k_m.gguf",n_ctx=2048,n_threads=8, verbose=False)
-existing_eqs = []
+llm.reset()
+print(llm.create_completion(prompt="Say hello.", max_tokens=10, temperature=0))
+if __name__ == "__main__":
+    """
+    #########################################
+    """
 
-from goal_compiler import compile_goal
+    existing_eqs = []
 
-goal_specification = compile_goal(f"{state['goal']}\n\n", llm)
+    from goal_compiler import compile_goal
 
-print("")
+    print("\n[1] Starting goal compilation...")
+    goal_specification = compile_goal(f"{state['goal']}\n\n", llm)
+    print("[1] Goal compilation successful")
 
-while True:
-    solved = False
+    print("")
 
-    solved = check_success(state, goal_specification)
+    while True:
+        solved = False
 
-    if solved:
+        solved = check_success(state, goal_specification)
 
-        print(f"\nState: {state}")
-        break
+        if solved:
+
+            print(f"\nState: {state}")
+            break
 
 
-    prompt = create_prompt(state)
-    grammar = create_action_grammar(state)
+        prompt = create_prompt(state)
+        grammar = create_action_grammar(state)
 
-    response = llm(prompt,max_tokens=64,temperature=0,grammar=grammar)
+        print(prompt)
+        response = llm(prompt,max_tokens=64,temperature=0,grammar=grammar)
 
-    print(response["choices"][0]["text"])
-    if len(response["choices"][0]["text"].split()) == 3:
-        tool, equation, variable = response["choices"][0]["text"].split()
-    else:
-        tool, equation = response["choices"][0]["text"].split()
+        print(response["choices"][0]["text"])
+        if len(response["choices"][0]["text"].split()) == 3:
+            tool, equation, variable = response["choices"][0]["text"].split()
+        else:
+            tool, equation = response["choices"][0]["text"].split()
 
-    if tool in OPERATIONS:
+        if tool in OPERATIONS:
 
-        executor = OPERATIONS[tool]["executor"]
+            executor = OPERATIONS[tool]["executor"]
 
-        if tool in ["differentiate", "solve"]:
-            new_node = executor(state,equation,variable
-            )
+            if tool in ["differentiate", "solve"]:
+                new_node = executor(state,equation,variable
+                )
 
-        elif tool == "simplify":
-            new_node = executor(
-                state,
-                equation
-            )
+            elif tool == "simplify":
+                new_node = executor(
+                    state,
+                    equation
+                )
 
-        if not is_duplicate_expression(state, new_node["expression"]):
-            new_id = get_new_equation_id(state)
-            state["equations"][new_id] = new_node
+            if not is_duplicate_expression(state, new_node["expression"]):
+                new_id = get_new_equation_id(state)
+                state["equations"][new_id] = new_node

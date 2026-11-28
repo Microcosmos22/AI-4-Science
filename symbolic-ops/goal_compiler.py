@@ -5,7 +5,13 @@ import json
 from goal_specification import GoalSpecification
 from goal_conditions import (
     DerivativeEqualsZero,
+    SecondDerivativePositive,
     FitsMeasurements,
+    EquationSatisfied,
+    VariableEliminated,
+    EquivalentExpressions,
+    SatisfiesEigenvalueEquation,
+    AllConditions,
 )
 from llama_cpp import Llama, LlamaGrammar
 
@@ -14,85 +20,151 @@ from llama_cpp import Llama, LlamaGrammar
 # Registry of available goal conditions
 CONDITION_CLASSES = {
     "DerivativeEqualsZero": DerivativeEqualsZero,
+    "SecondDerivativePositive": SecondDerivativePositive,
     "FitsMeasurements": FitsMeasurements,
+    "EquationSatisfied": EquationSatisfied,
+    "VariableEliminated": VariableEliminated,
+    "EquivalentExpressions": EquivalentExpressions,
+    "SatisfiesEigenvalueEquation": SatisfiesEigenvalueEquation,
+    "AllConditions": AllConditions,
 }
 
 
 GOALFINDER_PROMPT = """
+
 You are a mathematical goal compiler.
 Translate the problem statement into the goal specification language.
-Output ONLY the goal specification.
-The object_type describes the final answer that should be returned.
+
+Output ONLY:
+object_type;goal_condition;target
 
 Rules:
-- If the answer is a value, root, point, parameter, or coordinate, use:
-number
-- If the answer is an explicit mathematical expression depending on variables, use:
-function
-- If the answer is a relation or equation itself, use:
-equation
+
+1. Determine the type of the final answer:
+
+- number: a numerical value, root, point, parameter or coordinate.
+- function: an explicit mathematical expression depending on variables.
+- equation: a mathematical relation or equation.
+- eigenstate: an eigenvalue together with its corresponding eigenfunction.
+
+2. Select the appropriate goal condition.
+
+Available goal conditions:
+
+- DerivativeEqualsZero(target)
+- SecondDerivativePositive(target)
+- EquationSatisfied(equation)
+- VariableEliminated(variable)
+- EquivalentExpressions(reference)
+- FitsMeasurements
+- SatisfiesEigenvalueEquation(hamiltonian, ansatz)
+- AllConditions(conditions)
 
 Examples:
 
-    Problem:
-        Find the stationary points of f(x)
-        The answer is the x-values where the derivative is zero.
-    Output:
-        number;DerivativeEqualsZero(original_function);None
-    Problem:
-        Write the equation that defines the stationary points
-        The answer is the equation f'(x)=0.
-    Output:
-        equation;DerivativeEqualsZero(original_function);None
+Problem:
+    Find the stationary points of f(x).
+
+Output:
+    number;DerivativeEqualsZero(original_function);None
+
+Problem:
+    Given H*psi = E*psi, find the eigenvalues and eigenfunctions.
+
+Output:
+    eigenstate;SatisfiesEigenvalueEquation(hamiltonian,ansatz);None
+
 """
+
 
 
 grammar = LlamaGrammar.from_string(r"""
 root ::= goal
 
-goal ::= type ";" conditions ";" constraints
+goal ::= type ";" condition ";" constraints
 
-type ::= "number" | "function" | "matrix" | "equation"
+type ::= "number" | "function" | "matrix" | "equation" | "eigenstate"
 
-conditions ::= condition ("," condition)*
+condition ::= derivative_condition | second_derivative_condition | equation_condition | variable_condition | equivalent_condition | measurements_condition | eigenvalue_condition
 
-condition ::= "DerivativeEqualsZero(" target ")" | "FitsMeasurements(" dataset ")"
+derivative_condition ::= "DerivativeEqualsZero(" target ")"
+second_derivative_condition ::= "SecondDerivativePositive(" target ")"
+equation_condition ::= "EquationSatisfied(" equation ")"
+variable_condition ::= "VariableEliminated(" variable ")"
+equivalent_condition ::= "EquivalentExpressions(" target ")"
+measurements_condition ::= "FitsMeasurements(" dataset ")"
+eigenvalue_condition ::= "SatisfiesEigenvalueEquation(" equation "," equation ")"
 
 target ::= "original_function"
-
+equation ::= "eq1" | "eq2" | "eq3"
+variable ::= "x" | "y" | "z"
 dataset ::= "observations"
 
-constraints ::= "None"
+constraints ::= "None" | "GroundState"
 """)
+
+
+grammar = LlamaGrammar.from_string(r"""
+root ::= goal
+goal ::= type ";" condition ";" constraints
+
+type ::= "number" | "function" | "equation" | "eigenstate"
+
+condition ::= "DerivativeEqualsZero(original_function)"
+            | "SatisfiesEigenvalueEquation(eq1,eq2)"
+
+constraints ::= "None" | "GroundState"
+""")
+
+grammar = LlamaGrammar.from_string(r'''
+root ::= "number" | "equation" | "eigenstate"
+''')
+
+
+import re
 
 def parse_goal(text):
 
-    object_type, condition_text, constraint_text = text.split(";")
+    object_type, condition_text, constraint_text = text.strip().split(";")
 
     conditions = []
 
-    for c in condition_text.split(","):
+    match = re.fullmatch(r"(\w+)\((.*)\)", condition_text)
 
-        if c.startswith("DerivativeEqualsZero"):
-            target = c.split("(")[1].split(")")[0]
+    if not match:
+        raise ValueError(f"Invalid goal condition: {condition_text}")
 
-            conditions.append(
-                DerivativeEqualsZero(target)
-            )
+    name, arguments = match.groups()
+    args = [arg.strip() for arg in arguments.split(",")]
 
-        elif c.startswith("FitsMeasurements"):
-            dataset = c.split("(")[1].split(")")[0]
+    if name not in CONDITION_CLASSES:
+        raise ValueError(f"Unknown goal condition: {name}")
 
-            conditions.append(
-                FitsMeasurements(dataset)
-            )
+    if name == "DerivativeEqualsZero":
+        conditions.append(DerivativeEqualsZero(args[0]))
 
+    elif name == "SecondDerivativePositive":
+        conditions.append(SecondDerivativePositive(args[0]))
 
-    constraints = []
+    elif name == "SatisfiesEigenvalueEquation":
+        conditions.append(SatisfiesEigenvalueEquation(
+            hamiltonian=args[0], ansatz=args[1],
+            variable="x", parameters=["alpha", "E"]
+        ))
 
-    if constraint_text != "None":
-        constraints.append(constraint_text)
+    elif name == "EquationSatisfied":
+        conditions.append(EquationSatisfied(args[0]))
 
+    elif name == "VariableEliminated":
+        conditions.append(VariableEliminated(args[0]))
+
+    elif name == "EquivalentExpressions":
+        conditions.append(EquivalentExpressions(args[0]))
+
+    elif name == "FitsMeasurements":
+        raise NotImplementedError("Dataset resolution must be implemented.")
+
+    constraints = [] if constraint_text == "None" else [constraint_text]
 
     return GoalSpecification(
         object_type=object_type,
@@ -112,11 +184,20 @@ def compile_goal(problem_statement, llm):
     print(GOALFINDER_PROMPT)
     print(prompt)
 
+
+    llm.reset()
+
+    print("Prompt length:", len(GOALFINDER_PROMPT + prompt))
+    print("Grammar:", grammar)
+    print("LLM context:", llm.n_ctx())
+    print("Starting constrained generation...")
+
     response = llm.create_completion(
-        GOALFINDER_PROMPT+prompt,
+        prompt=GOALFINDER_PROMPT + prompt,
         grammar=grammar,
-        max_tokens=50,
-        temperature=0
+        max_tokens=100,
+        temperature=0,
+        echo=False
     )
     response_text = response["choices"][0]["text"]
 
@@ -124,3 +205,10 @@ def compile_goal(problem_statement, llm):
 
     # returns a GoalSpecification
     return parse_goal(response_text)
+
+if __name__ == "__main__":
+    goal = parse_goal("eigenstate;SatisfiesEigenvalueEquation(eq1,eq2);GroundState")
+
+    print(goal.object_type)
+    print(type(goal.conditions[0]).__name__)
+    print(goal.constraints)

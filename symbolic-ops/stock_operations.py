@@ -164,29 +164,64 @@ def substitute(state, target_eq, substitution_eq):
 
 
 OPERATIONS = {
-
     "differentiate": {
-        "inputs": 1,
+        "inputs": ["equation", "variable"],
+        "input_types": [["function", "expression", "equation"]],
+        "output_type": "derivative",
         "executor": differentiate
     },
-
     "solve": {
-        "inputs": 1,
+        "inputs": ["equation", "variable"],
+        "input_types": [["equation", "expression", "derivative"]],
+        "output_type": "solution",
         "executor": solve_equation
     },
-
     "simplify": {
-        "inputs": 1,
+        "inputs": ["equation"],
+        "input_types": [["function", "expression", "equation", "derivative", "solution"]],
+        "output_type": "same",
         "executor": simplify_expression
     },
-
     "substitute": {
-        "inputs": 2,
+        "inputs": ["target", "substitution"],
+        "input_types": [
+            ["equation", "expression", "function", "derivative"],
+            ["solution", "equation"]
+        ],
+        "output_type": "expression",
         "executor": substitute
     },
-    "rearrange": {"inputs": 1, "executor": rearrange},
-    "expand": {"inputs": 1, "executor": expand_expression},
-    "factor": {"inputs": 1, "executor": factor_expression},
-    "collect": {"inputs": 1, "executor": collect_expression},
-    "add_equations": {"inputs": 2, "executor": add_equations}
+    "rearrange": {
+        "inputs": ["equation", "variable"],
+        "input_types": [["equation"]],
+        "output_type": "equation",
+        "executor": rearrange
+    },
+    "expand": {
+        "inputs": ["equation"],
+        "input_types": [["expression", "function", "equation"]],
+        "output_type": "same",
+        "executor": expand_expression
+    },
+    "factor": {
+        "inputs": ["equation"],
+        "input_types": [["expression", "function", "equation"]],
+        "output_type": "same",
+        "executor": factor_expression
+    },
+    "collect": {
+        "inputs": ["equation", "variable"],
+        "input_types": [["expression", "function", "equation"]],
+        "output_type": "same",
+        "executor": collect_expression
+    },
+    "add_equations": {
+        "inputs": ["equation", "equation"],
+        "input_types": [
+            ["equation", "expression"],
+            ["equation", "expression"]
+        ],
+        "output_type": "equation",
+        "executor": add_equations
+    }
 }

@@ -1,5 +1,5 @@
 # goal_conditions.py
-
+import sympy as sp
 from abc import ABC, abstractmethod
 
 
@@ -101,6 +101,73 @@ class EquivalentExpressions(GoalCondition):
 
         return success, 0 if success else 1
 
+
+class SatisfiesEigenvalueEquation(GoalCondition):
+    """
+    Checks whether a candidate parameter solution satisfies:
+
+        H(Phi) = E*Phi
+
+    The Hamiltonian and Ansatz are retrieved from state["equations"].
+    The candidate must contain the parameter assignments.
+    """
+
+    def __init__(self, hamiltonian, ansatz, variable, parameters, tolerance=1e-10):
+        self.hamiltonian = hamiltonian
+        self.ansatz = ansatz
+        self.variable = sp.Symbol(variable) if isinstance(variable, str) else variable
+        self.parameters = parameters
+        self.tolerance = tolerance
+
+    def evaluate(self, candidate, state):
+
+        equations = state["equations"]
+
+        H = equations[self.hamiltonian]["expression"]
+        ansatz = equations[self.ansatz]["expression"]
+
+        if not isinstance(H, sp.Equality) or not isinstance(ansatz, sp.Equality):
+            return False, float("inf")
+
+        # Retrieve candidate parameter assignments
+        node = candidate["node"]
+        assignments = node.get("solution", {})
+
+        if not assignments:
+            return False, float("inf")
+
+        # Convert string keys into SymPy symbols if necessary
+        assignments = {
+            sp.Symbol(k) if isinstance(k, str) else k: v
+            for k, v in assignments.items()
+        }
+
+        # Substitute the Ansatz into the Hamiltonian
+        residual = (H.lhs - H.rhs).subs(ansatz.lhs, ansatz.rhs).doit()
+        residual = sp.simplify(residual)
+
+        # Divide out the nonzero wavefunction
+        reduced = sp.simplify(residual / ansatz.rhs)
+
+        # Extract independent coefficient equations
+        try:
+            polynomial = sp.Poly(sp.expand(reduced), self.variable)
+        except sp.PolynomialError:
+            return False, float("inf")
+
+        coefficients = polynomial.all_coeffs()
+
+        # Apply candidate parameter values
+        remaining = [sp.simplify(c.subs(assignments)) for c in coefficients]
+
+        # Check whether all coefficients vanish
+        success = all(c == 0 for c in remaining)
+
+        score = sum(float(abs(c.evalf())) for c in remaining) if not success else 0.0
+
+        return success, score
+
+
 class AllConditions(GoalCondition):
 
     def __init__(self, conditions):
@@ -109,9 +176,8 @@ class AllConditions(GoalCondition):
     def evaluate(self, candidate, state):
         results = [c.evaluate(candidate, state) for c in self.conditions]
         success = all(result[0] for result in results)
-        score = sum(result[1] for result in results)
 
-        return success, score
+        return success
 
 class DerivativeEqualsZero(GoalCondition):
 
